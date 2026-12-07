@@ -1,0 +1,59 @@
+name: Online Library CI/CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and Validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+      - name: Validate HTML Structure
+        run: |
+          test -f index.html
+          grep -qi "<html" index.html
+          grep -qi "</html>" index.html
+
+  test:
+    name: Run Library Content Tests
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+      - name: Verify Required Sections and Phrases
+        run: |
+          grep -qi "Online Library" index.html
+          grep -qi "Available Books" index.html
+          grep -qi "Contact" index.html
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: test
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+      - name: Upload Site Artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: .
+      - name: Deploy Website
+        id: deployment
+        uses: actions/deploy-pages@v4
